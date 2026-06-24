@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
 import API from "../services/api";
 
@@ -18,21 +19,113 @@ function formatText(text) {
     .replace(/\n/g, "<br>");
 }
 
+// Auto-detect language by Unicode script
+function autoDetectLang(text) {
+  const myanmar = (text.match(/[က-႟ꩠ-ꩿ]/g) || []).length;
+  const korean  = (text.match(/[가-힣ᄀ-ᇿ㄰-㆏]/g) || []).length;
+  if (myanmar > korean && myanmar > 0) return "Burmese";
+  if (korean > myanmar && korean > 0)  return "Korean";
+  return "English";
+}
+
 export default function KMate() {
+  const navigate = useNavigate();
   const [messages, setMessages] = useState([
     { role: "bot", text: "👋 K.Mate မှ ကြိုဆိုပါတယ်!\nTOPIK II ပြင်ဆင်ရာတွင် ကူညီပေးပါမည်။\nEnglish / 한국어 / မြန်မာ — any language!" }
   ]);
-  const [input, setInput]   = useState("");
-  const [loading, setLoading] = useState(false);
-  const [quizMode, setQuizMode] = useState(false);
+  const [input, setInput]       = useState("");
+  const [loading, setLoading]   = useState(false);
+  const [lastQuizCheck, setLastQuizCheck] = useState(null); // { questions, answers }
   const bottomRef = useRef();
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
+
+  async function sendQuizQuestion() {
+    if (loading) return;
+    setLoading(true);
+    setLastQuizCheck(null); // reset previous quiz context
+    setMessages(m => [...m, { role: "user", text: "📝 Give me a TOPIK II quiz question!" }]);
+    try {
+      const res = await API.post("/kmate/quiz/generate", { topic: "mixed", count: 1 });
+      const q = res.data.questions[0];
+      const symbols = ["①", "②", "③", "④"];
+      const questionText =
+        `📝 **TOPIK II Quiz Question**\n\n` +
+        `${q.q}\n\n` +
+        q.opts.map((opt, i) => `${symbols[i]} ${opt}`).join("\n") +
+        `\n\n_Type your answer: 1, 2, 3, or 4_`;
+      setMessages(m => [...m, { role: "bot", text: questionText, quizData: q }]);
+    } catch {
+      setMessages(m => [...m, { role: "bot", text: "❌ Failed to generate question. Is the server running?" }]);
+    }
+    setLoading(false);
+  }
 
   async function send(q) {
     const text = (q || input).trim();
     if (!text || loading) return;
     setInput("");
+
+    // 1. Check if last bot message was a quiz question → user answered 1/2/3/4
+    const lastBotMsg = [...messages].reverse().find(m => m.role === "bot" && m.quizData);
+    if (lastBotMsg && ["1","2","3","4"].includes(text)) {
+      const userAnswer = parseInt(text);
+      // detect language from recent user chat history
+      const recentUserMsgs = [...messages].reverse().filter(m => m.role === "user").slice(0, 5);
+      const historyText = recentUserMsgs.map(m => m.text).join(" ");
+      const lang = autoDetectLang(historyText) || "English";
+      setMessages(m => [...m, { role: "user", text: `My answer: ${text}` }]);
+      setLoading(true);
+      try {
+        const res = await API.post("/kmate/quiz/check", {
+          questions: [lastBotMsg.quizData],
+          answers: [userAnswer],
+          language: lang
+        });
+        const r = res.data.results[0];
+        const symbols = ["①","②","③","④"];
+        const correct = r.is_correct;
+        const resultText =
+          (correct ? "✅ **Correct!**" : "❌ **Wrong!**") + "\n\n" +
+          `Correct answer: **${symbols[r.correct_answer-1]} ${r.options[r.correct_answer-1]}**\n\n` +
+          res.data.explanation;
+        // Save quiz check context for re-explain
+        setLastQuizCheck({ questions: [lastBotMsg.quizData], answers: [userAnswer] });
+        setMessages(m => [...m, { role: "bot", text: resultText }]);
+      } catch {
+        setMessages(m => [...m, { role: "bot", text: "❌ Error checking answer." }]);
+      }
+      setLoading(false);
+      return;
+    }
+
+    // 2. Re-explain quiz result in the language the user typed
+    if (lastQuizCheck) {
+      const lang = autoDetectLang(text);
+      setMessages(m => [...m, { role: "user", text }]);
+      setLoading(true);
+      try {
+        const res = await API.post("/kmate/quiz/check", {
+          questions: lastQuizCheck.questions,
+          answers: lastQuizCheck.answers,
+          language: lang
+        });
+        const r = res.data.results[0];
+        const symbols = ["①","②","③","④"];
+        const correct = r.is_correct;
+        const resultText =
+          (correct ? "✅ **Correct!**" : "❌ **Wrong!**") + "\n\n" +
+          `Correct answer: **${symbols[r.correct_answer-1]} ${r.options[r.correct_answer-1]}**\n\n` +
+          res.data.explanation;
+        setMessages(m => [...m, { role: "bot", text: resultText }]);
+      } catch {
+        setMessages(m => [...m, { role: "bot", text: "❌ Error re-explaining answer." }]);
+      }
+      setLoading(false);
+      return;
+    }
+
+    // 3. Regular chat → /kmate/ask (language auto-detected by backend prompt)
     setMessages(m => [...m, { role: "user", text }]);
     setLoading(true);
     try {
@@ -53,13 +146,12 @@ export default function KMate() {
             <h2 style={s.title}>🤖 K_MATE</h2>
             <p style={s.sub}>TOPIK II AI Tutor — Ask anything in any language</p>
           </div>
-          <button style={s.quizToggleBtn} onClick={() => setQuizMode(!quizMode)}>
-            {quizMode ? "💬 Back to Chat" : "📋 Practice Quiz"}
+          <button style={s.quizToggleBtn} onClick={() => navigate("/exam")}>
+            📝 Exam Mode
           </button>
         </div>
 
-        {quizMode ? <QuizMode /> : (
-          <>
+        <>
             {/* Chat */}
             <div style={s.chatBox}>
               {messages.map((m, i) => (
@@ -81,11 +173,11 @@ export default function KMate() {
               <div ref={bottomRef} />
             </div>
 
-            {/* Quick Buttons */}
+            {/* Quiz Button */}
             <div style={s.quickRow}>
-              {quickBtns.map((b, i) => (
-                <button key={i} style={s.quickBtn} onClick={() => send(b.q)}>{b.label}</button>
-              ))}
+              <button style={s.quizQuickBtn} onClick={sendQuizQuestion} disabled={loading}>
+                📝 Quiz Question
+              </button>
             </div>
 
             {/* Input */}
@@ -101,7 +193,6 @@ export default function KMate() {
               <button style={{ ...s.sendBtn, opacity: loading ? 0.5 : 1 }} onClick={() => send()} disabled={loading}>➤</button>
             </div>
           </>
-        )}
       </main>
     </div>
   );
@@ -243,6 +334,12 @@ const s = {
   quickBtn: {
     background: "#fff", border: "1.5px solid #e5e7eb", color: "#3B37CC",
     padding: "6px 12px", borderRadius: "20px", fontSize: "12px", fontWeight: 500,
+  },
+  quizQuickBtn: {
+    background: "#3B37CC", color: "#fff",
+    border: "none", padding: "8px 20px",
+    borderRadius: "20px", fontSize: "13px",
+    fontWeight: 600, cursor: "pointer",
   },
   inputRow: { display: "flex", gap: "10px", background: "#fff", padding: "12px", borderRadius: "14px", border: "1px solid #e5e7eb" },
   textarea: {

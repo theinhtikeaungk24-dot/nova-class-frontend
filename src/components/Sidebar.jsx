@@ -4,7 +4,6 @@ const navItems = [
   { path: "/",         icon: "⊞",  label: "Dashboard"  },
   { path: "/classroom",icon: "🎓",  label: "Classroom"  },
   { path: "/kmate",    icon: "🤖",  label: "K_MATE"     },
-  { path: "/exam",     icon: "📝",  label: "Exam Mode"  },
   { path: "/settings", icon: "⚙️",  label: "Settings"   },
 ];
 

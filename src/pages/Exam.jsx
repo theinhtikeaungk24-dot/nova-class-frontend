@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
 import API from "../services/api";
 
@@ -13,6 +14,7 @@ function formatText(text) {
 }
 
 export default function Exam() {
+  const navigate = useNavigate();
   const [step, setStep]       = useState("home");   // home | settings | loading | exam | results
   const [topic, setTopic]     = useState("mixed");
   const [count, setCount]     = useState(5);
@@ -64,9 +66,25 @@ export default function Exam() {
       <main style={s.main}>
         <div style={s.hero}>
           <div style={s.heroIcon}>📝</div>
-          <h1 style={s.heroTitle}>TOPIK II Exam Mode</h1>
+          <h1 style={s.heroTitle}>Practice Questions</h1>
           <p style={s.heroSub}>Practice with AI-generated TOPIK II exam questions.<br />Get instant scoring and detailed explanations.</p>
-          <button style={s.startHeroBtn} onClick={() => setStep("settings")}>🚀 Start Exam</button>
+          <button style={s.startHeroBtn} onClick={() => setStep("settings")}>🚀 Start</button>
+        </div>
+
+        <div style={s.fullExamCard}>
+          <div>
+            <div style={s.fullExamTitle}>📋 AI Generated Full Exam Questions</div>
+            <div style={s.fullExamDesc}>Listening + Reading + Writing — each section timed at 1 hour, pulled from the official-style question bank.</div>
+          </div>
+          <button style={s.fullExamBtn} onClick={() => navigate("/exam-full")}>Start Full Exam →</button>
+        </div>
+
+        <div style={s.fullExamCard}>
+          <div>
+            <div style={s.fullExamTitle}>📜 Official TOPIK Old Questions</div>
+            <div style={s.fullExamDesc}>The actual past exam — real passages, real listening audio, real answer key. Writing is graded by K.Mate against the official model answer.</div>
+          </div>
+          <button style={s.fullExamBtn} onClick={() => navigate("/exam-real")}>Start Official Exam →</button>
         </div>
 
         <div style={s.featuresGrid}>
@@ -291,11 +309,15 @@ const s = {
   center: { display: "flex", alignItems: "center", justifyContent: "center" },
 
   // Home
-  hero: { textAlign: "center", padding: "48px 20px 40px", background: "linear-gradient(135deg,#3B37CC,#7c3aed)", borderRadius: "20px", color: "#fff", marginBottom: "28px" },
+  hero: { textAlign: "center", padding: "48px 20px 40px", background: "linear-gradient(135deg,#3B37CC,#7c3aed)", borderRadius: "20px", color: "#fff", marginBottom: "28px", border: "4px solid #ffffff" },
   heroIcon: { fontSize: "56px", marginBottom: "16px" },
   heroTitle: { fontSize: "32px", fontWeight: 800, marginBottom: "12px" },
   heroSub: { fontSize: "16px", opacity: 0.85, lineHeight: 1.7, marginBottom: "28px" },
   startHeroBtn: { background: "#fff", color: "#3B37CC", padding: "14px 36px", borderRadius: "12px", fontSize: "16px", fontWeight: 700, border: "none" },
+  fullExamCard: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "20px", background: "#fff", borderRadius: "16px", padding: "24px 28px", border: "1.5px solid #3B37CC", marginBottom: "28px" },
+  fullExamTitle: { fontSize: "17px", fontWeight: 700, color: "#1a1a2e", marginBottom: "6px" },
+  fullExamDesc: { fontSize: "13px", color: "#6b7280", lineHeight: 1.6, maxWidth: "480px" },
+  fullExamBtn: { background: "#3B37CC", color: "#fff", padding: "12px 24px", borderRadius: "10px", fontSize: "14px", fontWeight: 700, border: "none", whiteSpace: "nowrap" },
   featuresGrid: { display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: "16px" },
   featureCard: { background: "#fff", borderRadius: "14px", padding: "24px", textAlign: "center", border: "1px solid #e5e7eb" },
   featureIcon: { fontSize: "32px", marginBottom: "12px" },
@@ -334,7 +356,7 @@ const s = {
   qNum: { fontSize: "13px", color: "#3B37CC", fontWeight: 700, marginBottom: "12px", textTransform: "uppercase", letterSpacing: "0.5px" },
   qText: { fontSize: "18px", fontWeight: 600, color: "#1a1a2e", lineHeight: 1.7, marginBottom: "24px", padding: "16px", background: "#f5f5f5", borderRadius: "10px", borderLeft: "4px solid #3B37CC" },
   optionsGrid: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" },
-  optChoice: { display: "flex", alignItems: "center", gap: "12px", padding: "14px 16px", border: "2px solid #e5e7eb", borderRadius: "10px", fontSize: "15px", background: "#fff", color: "#1a1a2e", textAlign: "left", cursor: "pointer" },
+  optChoice: { display: "flex", alignItems: "center", gap: "12px", padding: "14px 16px", border: "2px solid #e5e7eb", borderRadius: "10px", fontSize: "15px", background: "#fff", color: "#1a1a2e", textAlign: "left", cursor: "pointer", outline: "none" },
   optChosen: { borderColor: "#3B37CC", background: "#ede9fe", color: "#3B37CC", fontWeight: 600 },
   optSymbol: { fontSize: "18px", fontWeight: 700, color: "#3B37CC", minWidth: "24px" },
   examNavRow: { display: "flex", justifyContent: "space-between", alignItems: "center" },
